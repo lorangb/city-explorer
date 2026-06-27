@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>City Explorer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  canvas { display: block; }
+
+  /* ---- Title Screen ---- */
+  #title-screen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+    transition: opacity 0.8s ease;
+  }
+  #title-screen.hidden { opacity: 0; pointer-events: none; }
+  #title-screen h1 {
+    font-size: 5rem; font-weight: 800;
+    background: linear-gradient(45deg, #f7971e, #ffd200);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: none; margin-bottom: 0.5rem; letter-spacing: 4px;
+  }
+  #title-screen .subtitle {
+    font-size: 1.2rem; color: #8892b0; margin-bottom: 3rem; letter-spacing: 6px; text-transform: uppercase;
+  }
+  #title-screen .controls-info {
+    color: #5a6590; font-size: 0.9rem; margin-bottom: 2rem; text-align: center; line-height: 1.8;
+  }
+  #title-screen .controls-info kbd {
+    background: #1e2248; color: #ccd6f6; padding: 2px 8px; border-radius: 4px;
+    font-family: monospace; font-size: 0.85rem; border: 1px solid #30356e;
+  }
+  #start-btn {
+    padding: 16px 60px; font-size: 1.2rem; font-weight: 700; letter-spacing: 3px;
+    background: linear-gradient(45deg, #f7971e, #ffd200); color: #0f0c29;
+    border: none; border-radius: 50px; cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s; text-transform: uppercase;
+    box-shadow: 0 4px 30px rgba(247, 151, 30, 0.3);
+  }
+  #start-btn:hover { transform: scale(1.05); box-shadow: 0 6px 40px rgba(247, 151, 30, 0.5); }
+
+  /* ---- Pause Screen ---- */
+  #pause-screen {
+    position: fixed; inset: 0; z-index: 90;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(10, 10, 30, 0.85);
+    backdrop-filter: blur(8px);
+  }
+  #pause-screen.visible { display: flex; }
+  #pause-screen h2 {
+    font-size: 3rem; color: #ccd6f6; margin-bottom: 2rem;
+    letter-spacing: 8px; text-transform: uppercase;
+  }
+  #pause-screen button {
+    padding: 14px 50px; font-size: 1rem; font-weight: 600; letter-spacing: 2px;
+    background: transparent; color: #ccd6f6; border: 2px solid #4a5590;
+    border-radius: 50px; cursor: pointer; margin: 8px; min-width: 220px;
+    transition: all 0.2s; text-transform: uppercase;
+  }
+  #pause-screen button:hover { background: #30356e; border-color: #8892b0; }
+
+  /* ---- Interaction Bubble ---- */
+  #interact-hint {
+    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    z-index: 50; display: none;
+    background: rgba(15, 15, 40, 0.9); color: #ccd6f6;
+    padding: 10px 24px; border-radius: 12px; font-size: 0.95rem;
+    backdrop-filter: blur(4px); border: 1px solid #4a5590;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  #interact-hint.visible { display: flex; align-items: center; gap: 10px; }
+  #interact-hint kbd {
+    background: #f7971e; color: #0f0c29; padding: 3px 10px; border-radius: 6px;
+    font-weight: 700; font-family: monospace; font-size: 0.85rem;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+  /* ---- Dialog Bubble ---- */
+  #dialog-box {
+    position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
+    z-index: 50; display: none;
+    background: rgba(15, 15, 40, 0.95); color: #ccd6f6;
+    padding: 18px 28px; border-radius: 16px; font-size: 1rem;
+    max-width: 400px; text-align: center; line-height: 1.6;
+    backdrop-filter: blur(8px); border: 1px solid #f7971e;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+  #dialog-box.visible { display: block; }
+  #dialog-box .speaker {
+    color: #f7971e; font-weight: 700; font-size: 0.85rem;
+    text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px;
+  }
+  #dialog-box .continue-hint {
+    color: #5a6590; font-size: 0.8rem; margin-top: 10px;
+  }
+
+  /* ---- HUD ---- */
+  #hud {
+    position: fixed; top: 20px; right: 20px; z-index: 40;
+    color: #8892b0; font-size: 0.85rem; text-align: right;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    pointer-events: none;
+  }
+  #hud .pause-hint {
+    background: rgba(15,15,40,0.6); padding: 6px 14px; border-radius: 8px;
+    display: inline-block; backdrop-filter: blur(4px);
+  }
+  #hud kbd {
+    background: #1e2248; color: #ccd6f6; padding: 1px 6px; border-radius: 4px;
+    font-family: monospace; font-size: 0.75rem; border: 1px solid #30356e;
+  }
+</style>
+</head>
+<body>
+
+<!-- Title Screen -->
+<div id="title-screen">
+  <h1>CITY EXPLORER</h1>
+  <p class="subtitle">A 3D Urban Adventure</p>
+  <p class="controls-info">
+    <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Move &nbsp;|&nbsp;
+    <kbd>SPACE</kbd> Jump &nbsp;|&nbsp;
+    Drag to orbit &nbsp;|&nbsp; Scroll to zoom<br>
+    <kbd>E</kbd> Interact &nbsp;|&nbsp;
+    <kbd>ESC</kbd> Pause
+  </p>
+  <button id="start-btn">START</button>
+</div>
+
+<!-- Pause Screen -->
+<div id="pause-screen">
+  <h2>PAUSED</h2>
+  <button id="resume-btn">Resume</button>
+  <button id="quit-btn">Quit to Title</button>
+</div>
+
+<!-- Interaction Hint -->
+<div id="interact-hint">
+  Press <kbd>E</kbd> to talk
+</div>
+
+<!-- Dialog Box -->
+<div id="dialog-box">
+  <div class="speaker"></div>
+  <div class="dialog-text"></div>
+  <div class="continue-hint">Press <kbd>E</kbd> to continue</div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="pause-hint"><kbd>ESC</kbd> Pause</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  isPaused: false,
+  isTitle: true,
+  isInteracting: false,
+  nearNPC: null,
+  dialogIndex: 0,
+  clock: new THREE.Clock(),
+};
+
+const keys = { w: false, a: false, s: false, d: false, space: false };
+
+// ============================================================
+// SCENE SETUP
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.Fog(0x1a1a2e, 80, 160);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.prepend(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---- Lights ----
+const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+scene.add(ambientLight);
+const hemi = new THREE.HemisphereLight(0x87ceeb, 0x362d1a, 0.8);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffeedd, 2.0);
+sun.position.set(50, 80, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 2048;
+sun.shadow.mapSize.height = 2048;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 150;
+sun.shadow.camera.left = -70;
+sun.shadow.camera.right = 70;
+sun.shadow.camera.top = 70;
+sun.shadow.camera.bottom = -70;
+scene.add(sun);
+scene.add(sun.target);
+
+// ============================================================
+// GROUND
+// ============================================================
+const groundGeo = new THREE.PlaneGeometry(200, 200);
+const groundMat = new THREE.MeshStandardMaterial({
+  color: 0x2d2d44, roughness: 0.9, metalness: 0.0,
+});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.1;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Road surface
+const roadMat = new THREE.MeshStandardMaterial({
+  color: 0x1a1a2e, roughness: 0.95, metalness: 0.0,
+});
+
+// ============================================================
+// CITY GEN
+// ============================================================
+const buildings = [];
+const npcWaypoints = [];
+
+const CITY_SIZE = 12; // blocks in each direction
+const BLOCK_SIZE = 6;
+const ROAD_WIDTH = 3;
+const CELL = BLOCK_SIZE + ROAD_WIDTH; // 9 units per cell
+
+const buildingMatColors = [
+  0x4a4a6a, 0x5a5a7a, 0x6a6a8a, 0x3a3a5a, 0x555575,
+  0x606080, 0x4f4f6f, 0x454565, 0x707090, 0x383858,
+];
+const accentMatColors = [0x6a4a4a, 0x4a6a4a, 0x4a4a6a, 0x6a6a4a, 0x6a4a6a];
+
+function createBuilding(x, z, width, depth, height) {
+  const group = new THREE.Group();
+  
+  // Main body
+  const mat = new THREE.MeshStandardMaterial({
+    color: buildingMatColors[Math.floor(Math.random() * buildingMatColors.length)],
+    roughness: 0.7, metalness: 0.1,
+  });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+  body.position.y = height / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  // Windows (small quads on all 4 sides)
+  const winMat = new THREE.MeshStandardMaterial({
+    color: 0x88aadd, emissive: 0x334466, emissiveIntensity: 0.3,
+    roughness: 0.1, metalness: 0.8,
+  });
+  const winMatDark = new THREE.MeshStandardMaterial({
+    color: 0x334466, roughness: 0.3, metalness: 0.5,
+  });
+  const floors = Math.max(1, Math.floor(height / 2.2));
+  const winRows = floors;
+  const winCols = Math.floor(width / 1.2);
+  const winSpacingX = width / (winCols + 1);
+  const winSpacingY = height / (winRows + 1);
+
+  for (let side = 0; side < 4; side++) {
+    const isDark = Math.random() > 0.6;
+    const wm = isDark ? winMatDark : winMat;
+    for (let r = 0; r < winRows; r++) {
+      for (let c = 0; c < winCols; c++) {
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.5), wm);
+        const wx = -width/2 + winSpacingX * (c + 1);
+        const wy = winSpacingY * (r + 1);
+        const wz = depth / 2 + 0.01;
+        if (side === 0) { w.position.set(wx, wy, wz); }
+        else if (side === 1) { w.position.set(wx, wy, -wz); w.rotation.y = Math.PI; }
+        else if (side === 2) { w.position.set(wz, wy, wx); w.rotation.y = Math.PI / 2; }
+        else { w.position.set(-wz, wy, wx); w.rotation.y = -Math.PI / 2; }
+        group.add(w);
+      }
+    }
+  }
+
+  // Roof accent
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: accentMatColors[Math.floor(Math.random() * accentMatColors.length)],
+    roughness: 0.8, metalness: 0.0,
+  });
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.85, 0.3, depth * 0.85), roofMat);
+  roof.position.y = height;
+  roof.receiveShadow = true;
+  group.add(roof);
+
+  // Some buildings get a rooftop box/antenna
+  if (height > 4 && Math.random() > 0.6) {
+    const antMat = new THREE.MeshStandardMaterial({ color: 0x888899, metalness: 0.7, roughness: 0.3 });
+    const ant = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), antMat);
+    ant.position.set(
+      (Math.random() - 0.5) * width * 0.4,
+      height + 0.4,
+      (Math.random() - 0.5) * depth * 0.4
+    );
+    group.add(ant);
+  }
+
+  group.position.set(x, 0, z);
+  
+  // Store collision bounds
+  group.userData = {
+    isBuilding: true,
+    bounds: { minX: x - width/2, maxX: x + width/2, minZ: z - depth/2, maxZ: z + depth/2 },
+    height: height,
+  };
+  
+  return group;
+}
+
+function createRoadSegment(x, z, w, d) {
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(x, 0.01, z);
+  road.receiveShadow = true;
+  return road;
+}
+
+function createStreetlight(x, z) {
+  const group = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x555566, metalness: 0.6, roughness: 0.4 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffee88, emissive: 0xffcc44, emissiveIntensity: 0.8 });
+  
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.5, 6), poleMat);
+  pole.position.y = 1.25;
+  pole.castShadow = true;
+  group.add(pole);
+  
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), poleMat);
+  arm.position.set(0.25, 2.5, 0);
+  group.add(arm);
+  
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), lampMat);
+  lamp.position.set(0.5, 2.4, 0);
+  group.add(lamp);
+  
+  group.position.set(x, 0, z);
+  return group;
+}
+
+function createTree(x, z) {
+  const group = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3a7a3a, roughness: 0.8 });
+  
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 1.8, 6), trunkMat);
+  trunk.position.y = 0.9;
+  trunk.castShadow = true;
+  group.add(trunk);
+  
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1.0, 6, 6), leafMat);
+  crown.position.y = 2.2;
+  crown.scale.y = 0.8;
+  crown.castShadow = true;
+  group.add(crown);
+  
+  group.position.set(x, 0, z);
+  return group;
+}
+
+// Build the city
+const halfCells = CITY_SIZE / 2;
+for (let bx = -halfCells; bx < halfCells; bx++) {
+  for (let bz = -halfCells; bz < halfCells; bz++) {
+    const cx = bx * CELL + CELL / 2;
+    const cz = bz * CELL + CELL / 2;
+    
+    // Roads on the edges of each cell
+    const roadX = bx * CELL + CELL / 2 - BLOCK_SIZE / 2;
+    const roadZ = bz * CELL + CELL / 2 - BLOCK_SIZE / 2;
+    
+    // Horizontal road
+    const hr = createRoadSegment(cx, bz * CELL, BLOCK_SIZE, ROAD_WIDTH);
+    scene.add(hr);
+    // Vertical road
+    const vr = createRoadSegment(bx * CELL, cz, ROAD_WIDTH, BLOCK_SIZE);
+    scene.add(vr);
+    
+    // The building block (shifted by half road width)
+    const blockX = cx;
+    const blockZ = cz;
+    
+    // Decide: park or buildings?
+    const isPark = (bx === 0 && bz === 0) || (Math.random() > 0.75 && !(bx === 0 && bz === 0));
+    
+    if (isPark) {
+      // Park with trees
+      const parkMat = new THREE.MeshStandardMaterial({ color: 0x2a4a2a, roughness: 0.9 });
+      const park = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK_SIZE * 0.8, BLOCK_SIZE * 0.8), parkMat);
+      park.rotation.x = -Math.PI / 2;
+      park.position.set(blockX, 0.02, blockZ);
+      park.receiveShadow = true;
+      scene.add(park);
+      
+      // Trees in park
+      const numTrees = 3 + Math.floor(Math.random() * 3);
+      for (let t = 0; t < numTrees; t++) {
+        const tx = blockX + (Math.random() - 0.5) * BLOCK_SIZE * 0.5;
+        const tz = blockZ + (Math.random() - 0.5) * BLOCK_SIZE * 0.5;
+        scene.add(createTree(tx, tz));
+      }
+    } else {
+      // Generate buildings for this block
+      const numBuildings = 1 + Math.floor(Math.random() * 3);
+      const usedSpots = [];
+      
+      for (let bi = 0; bi < numBuildings; bi++) {
+        const bw = 1.5 + Math.random() * 2.5;
+        const bd = 1.5 + Math.random() * 2.5;
+        
+        // Try to place without overlapping
+        let placed = false;
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const px = blockX + (Math.random() - 0.5) * (BLOCK_SIZE - bw - 0.5);
+          const pz = blockZ + (Math.random() - 0.5) * (BLOCK_SIZE - bd - 0.5);
+          
+          let overlap = false;
+          for (const spot of usedSpots) {
+            const dx = Math.abs(px - spot.x);
+            const dz = Math.abs(pz - spot.z);
+            if (dx < (bw + spot.w) / 2 + 0.3 && dz < (bd + spot.d) / 2 + 0.3) {
+              overlap = true; break;
+            }
+          }
+          
+          if (!overlap) {
+            const floors = 1 + Math.floor(Math.random() * 5);
+            const bh = floors * 2.0 + 1.0;
+            const building = createBuilding(px, pz, bw, bd, bh);
+            scene.add(building);
+            buildings.push(building);
+            usedSpots.push({ x: px, z: pz, w: bw, d: bd });
+            placed = true;
+            break;
+          }
+        }
+        
+        // Fallback: place at corner
+        if (!placed) {
+          const px = blockX + (bi % 2 === 0 ? -1 : 1) * BLOCK_SIZE * 0.2;
+          const pz = blockZ + (bi < 2 ? -1 : 1) * BLOCK_SIZE * 0.2;
+          const bh = 2.0 + Math.random() * 4.0;
+          const building = createBuilding(px, pz, bw, bd, bh);
+          scene.add(building);
+          buildings.push(building);
+          usedSpots.push({ x: px, z: pz, w: bw, d: bd });
+        }
+      }
+    }
+  }
+}
+
+// Streetlights along roads
+const lightSpacing = CELL;
+for (let bx = -halfCells; bx <= halfCells; bx++) {
+  for (let bz = -halfCells; bz <= halfCells; bz++) {
+    if (bx < halfCells) {
+      scene.add(createStreetlight(bx * CELL + CELL / 2, bz * CELL));
+    }
+    if (bz < halfCells) {
+      scene.add(createStreetlight(bx * CELL, bz * CELL + CELL / 2));
+    }
+  }
+}
+
+// Collect NPC waypoints (road intersections)
+for (let bx = -halfCells; bx <= halfCells; bx++) {
+  for (let bz = -halfCells; bz <= halfCells; bz++) {
+    npcWaypoints.push(new THREE.Vector3(bx * CELL, 0, bz * CELL));
+  }
+}
+
+// Sidewalk edge barrier (invisible walls to keep NPCs on roads)
+const roadBounds = {
+  minX: -halfCells * CELL, maxX: halfCells * CELL,
+  minZ: -halfCells * CELL, maxZ: halfCells * CELL,
+};
+
+// ============================================================
+// PLAYER
+// ============================================================
+const player = new THREE.Group();
+
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4488cc, roughness: 0.3, metalness: 0.1 });
+const headMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.5 });
+const limbMat = new THREE.MeshStandardMaterial({ color: 0x3366aa, roughness: 0.4 });
+
+// Body
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.5), bodyMat);
+torso.position.y = 1.2;
+torso.castShadow = true;
+player.add(torso);
+
+// Head
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), headMat);
+head.position.y = 2.0;
+head.castShadow = true;
+player.add(head);
+
+// Arms
+const armGeo = new THREE.BoxGeometry(0.15, 0.7, 0.15);
+const leftArm = new THREE.Mesh(armGeo, limbMat);
+leftArm.position.set(-0.5, 1.3, 0);
+leftArm.castShadow = true;
+player.add(leftArm);
+
+const rightArm = new THREE.Mesh(armGeo, limbMat);
+rightArm.position.set(0.5, 1.3, 0);
+rightArm.castShadow = true;
+player.add(rightArm);
+
+// Legs
+const legGeo = new THREE.BoxGeometry(0.2, 0.6, 0.2);
+const leftLeg = new THREE.Mesh(legGeo, limbMat);
+leftLeg.position.set(-0.2, 0.3, 0);
+leftLeg.castShadow = true;
+player.add(leftLeg);
+
+const rightLeg = new THREE.Mesh(legGeo, limbMat);
+rightLeg.position.set(0.2, 0.3, 0);
+rightLeg.castShadow = true;
+player.add(rightLeg);
+
+// Eyeball indicator (a tiny yellow sphere on front of head to show facing)
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x222244 });
+const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), eyeMat);
+eye.position.set(0, 2.0, 0.3);
+player.add(eye);
+
+player.position.set(0, 0, 0);
+player.castShadow = true;
+scene.add(player);
+
+// Player physics
+const playerVel = new THREE.Vector3(0, 0, 0);
+const playerSpeed = 6;
+const jumpSpeed = 7;
+const gravity = -20;
+let onGround = false;
+
+// Player bounding box (for collision)
+const playerRadius = 0.5;
+const playerHeight = 1.8;
+
+function checkBuildingCollision(x, z) {
+  for (const b of buildings) {
+    const d = b.userData.bounds;
+    if (!d) continue;
+    if (x > d.minX - playerRadius && x < d.maxX + playerRadius &&
+        z > d.minZ - playerRadius && z < d.maxZ + playerRadius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveCollision(pos, radius) {
+  // Check all buildings and push out
+  for (const b of buildings) {
+    const d = b.userData.bounds;
+    if (!d) continue;
+    // Closest point on AABB to circle
+    const cx = Math.max(d.minX, Math.min(pos.x, d.maxX));
+    const cz = Math.max(d.minZ, Math.min(pos.z, d.maxZ));
+    const dx = pos.x - cx;
+    const dz = pos.z - cz;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist < radius && dist > 0.001) {
+      const overlap = radius - dist;
+      pos.x += (dx / dist) * overlap;
+      pos.z += (dz / dist) * overlap;
+    } else if (dist < 0.001) {
+      // Inside the building - push out to nearest edge
+      const toEdgeX = Math.min(pos.x - d.minX, d.maxX - pos.x);
+      const toEdgeZ = Math.min(pos.z - d.minZ, d.maxZ - pos.z);
+      if (toEdgeX < toEdgeZ) {
+        if (pos.x < (d.minX + d.maxX) / 2) pos.x = d.minX - radius;
+        else pos.x = d.maxX + radius;
+      } else {
+        if (pos.z < (d.minZ + d.maxZ) / 2) pos.z = d.minZ - radius;
+        else pos.z = d.maxZ + radius;
+      }
+    }
+  }
+  return pos;
+}
+
+// ============================================================
+// NPCS
+// ============================================================
+const npcs = [];
+const npcNames = ['Alex', 'Jordan', 'Morgan', 'Casey', 'Riley', 'Taylor', 'Sam', 'Quinn', 'Avery', 'Parker'];
+const npcDialogues = [
+  ['Hey there! Welcome to the city.', 'Have you seen the views from the tall buildings?', 'Be careful out there!'],
+  ['Nice day for a walk, huh?', 'I work at that big blue building over there.', 'Gotta get back to it soon.'],
+  ['Excuse me!', 'Can you believe how big this place is?', 'They built it all in just a few years.'],
+  ['Hey! You new in town?', 'The park at the center is a great spot to relax.', 'You should check it out.'],
+  ['Watch where you are going!', 'Just kidding. Welcome to the neighborhood!', 'Stop by anytime.'],
+  ['I love the architecture here.', 'Every building has its own style.', 'Makes the city feel alive.'],
+  ['Hi there!', 'This city never sleeps, you know.', 'Always something happening somewhere.'],
+  ['Hey stranger!', 'I am just out for my evening stroll.', 'Its nice to have company.'],
+  ['Welcome, welcome!', 'The night view from the rooftops is incredible.', 'You should see it sometime.'],
+  ['Oh, hello!', 'I am exploring just like you.', 'Small world, isnt it?'],
+];
+
+function createNPC() {
+  const group = new THREE.Group();
+  
+  const colors = [0x44aa88, 0xaa6644, 0x8844aa, 0xaa8844, 0x44aacc, 0xcc6644];
+  const bodyCol = colors[Math.floor(Math.random() * colors.length)];
+  const skinCol = 0xffccaa;
+  const pantsCol = [0x334466, 0x444444, 0x555544, 0x443333][Math.floor(Math.random() * 4)];
+  
+  const bMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.5 });
+  const sMat = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.5 });
+  const pMat = new THREE.MeshStandardMaterial({ color: pantsCol, roughness: 0.6 });
+  
+  // Torso
+  const t = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.35), bMat);
+  t.position.y = 1.0;
+  t.castShadow = true;
+  group.add(t);
+  
+  // Head
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), sMat);
+  h.position.y = 1.7;
+  h.castShadow = true;
+  group.add(h);
+  
+  // Arms
+  const aMat = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.5 });
+  const ag = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+  const la = new THREE.Mesh(ag, aMat);
+  la.position.set(-0.35, 1.1, 0);
+  group.add(la);
+  const ra = new THREE.Mesh(ag, aMat);
+  ra.position.set(0.35, 1.1, 0);
+  group.add(ra);
+  
+  // Legs
+  const lg = new THREE.BoxGeometry(0.15, 0.5, 0.15);
+  const ll = new THREE.Mesh(lg, pMat);
+  ll.position.set(-0.15, 0.25, 0);
+  group.add(ll);
+  const rl = new THREE.Mesh(lg, pMat);
+  rl.position.set(0.15, 0.25, 0);
+  group.add(rl);
+  
+  // Random starting position at a waypoint
+  const startWp = npcWaypoints[Math.floor(Math.random() * npcWaypoints.length)];
+  group.position.copy(startWp);
+  
+  const nameIdx = Math.floor(Math.random() * npcNames.length);
+  
+  const npc = {
+    mesh: group,
+    name: npcNames[nameIdx],
+    dialogues: npcDialogues[nameIdx % npcDialogues.length],
+    speed: 0.8 + Math.random() * 1.2,
+    currentWp: Math.floor(Math.random() * npcWaypoints.length),
+    targetWp: null,
+    idleTimer: 0,
+    isIdle: false,
+    animPhase: 0,
+  };
+  
+  pickNewTarget(npc);
+  scene.add(group);
+  return npc;
+}
+
+function pickNewTarget(npc) {
+  // Pick a nearby waypoint (1-3 cells away)
+  const cur = npcWaypoints[npc.currentWp];
+  let nearest = null;
+  let nearestDist = Infinity;
+  
+  // Pick from waypoints that are 1-3 cells away
+  for (let i = 0; i < npcWaypoints.length; i++) {
+    if (i === npc.currentWp) continue;
+    const wp = npcWaypoints[i];
+    const dist = cur.distanceTo(wp);
+    if (dist > CELL * 0.5 && dist < CELL * 3.5 && dist < nearestDist) {
+      nearest = i;
+      nearestDist = dist;
+    }
+  }
+  
+  if (nearest !== null) {
+    npc.targetWp = nearest;
+  } else {
+    // Fallback: any different waypoint
+    let idx;
+    do { idx = Math.floor(Math.random() * npcWaypoints.length); }
+    while (idx === npc.currentWp);
+    npc.targetWp = idx;
+  }
+}
+
+for (let i = 0; i < 12; i++) {
+  npcs.push(createNPC());
+}
+
+// ============================================================
+// CAMERA SYSTEM
+// ============================================================
+const cameraState = {
+  theta: 0.3,        // horizontal angle (radians)
+  phi: 0.8,           // vertical angle from top
+  distance: 10,
+  targetDistance: 10,
+  minDistance: 2,
+  maxDistance: 25,
+  sensitivity: 0.005,
+  zoomSpeed: 2,
+  isDragging: false,
+  lastMX: 0,
+  lastMY: 0,
+};
+
+function updateCamera(dt) {
+  // Camera follows player
+  const playerPos = player.position.clone();
+  playerPos.y += 1.5; // look at chest level
+  
+  // Calculate desired position
+  const desiredDist = cameraState.distance;
+  const xOffset = desiredDist * Math.sin(cameraState.phi) * Math.sin(cameraState.theta);
+  const yOffset = desiredDist * Math.cos(cameraState.phi);
+  const zOffset = desiredDist * Math.sin(cameraState.phi) * Math.cos(cameraState.theta);
+  
+  const desiredCamPos = new THREE.Vector3(
+    playerPos.x + xOffset,
+    Math.max(0.5, playerPos.y + yOffset),
+    playerPos.z + zOffset
+  );
+  
+  // Camera-Building collision: raycast from player to desired camera
+  const rayDir = new THREE.Vector3().subVectors(desiredCamPos, playerPos).normalize();
+  const maxDist = playerPos.distanceTo(desiredCamPos);
+  
+  let finalDist = maxDist;
+  for (const b of buildings) {
+    const d = b.userData.bounds;
+    if (!d) continue;
+    // Simple AABB ray intersection
+    const hit = rayAABBIntersection(playerPos, rayDir, d);
+    if (hit !== null && hit > 0.3 && hit < maxDist) {
+      finalDist = Math.min(finalDist, hit - 0.3);
+    }
+  }
+  
+  finalDist = Math.max(cameraState.minDistance, finalDist);
+  
+  const finalPos = new THREE.Vector3(
+    playerPos.x + rayDir.x * finalDist,
+    Math.max(0.5, playerPos.y + rayDir.y * finalDist),
+    playerPos.z + rayDir.z * finalDist
+  );
+  
+  camera.position.lerp(finalPos, Math.min(1, dt * 8));
+  camera.lookAt(playerPos.x, playerPos.y + 0.5, playerPos.z);
+}
+
+function rayAABBIntersection(origin, dir, bounds) {
+  // Slab method for AABB
+  const t1 = (bounds.minX - origin.x) / dir.x;
+  const t2 = (bounds.maxX - origin.x) / dir.x;
+  const t3 = (bounds.minZ - origin.z) / dir.z;
+  const t4 = (bounds.maxZ - origin.z) / dir.z;
+  
+  const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+  const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+  
+  // Y check - only if the ray passes through the building height
+  const yEnter = origin.y + tmin * dir.y;
+  if (yEnter > bounds.height || yEnter < 0) return null;
+  
+  if (tmax < 0) return null;
+  if (tmin > tmax) return null;
+  
+  return tmin > 0 ? tmin : tmax;
+}
+
+// ============================================================
+// MOUSE / INPUT
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  if (state.isTitle) return;
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') keys[k] = true;
+  if (e.code === 'Space') { e.preventDefault(); keys.space = true; }
+  if (e.code === 'Escape') {
+    if (state.isInteracting) {
+      closeDialog();
+    } else {
+      togglePause();
+    }
+  }
+  if (e.key === 'e' || e.key === 'E') {
+    if (state.isInteracting) {
+      advanceDialog();
+    } else if (state.nearNPC && !state.isPaused) {
+      startDialog(state.nearNPC);
+    }
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') keys[k] = false;
+  if (e.code === 'Space') keys.space = false;
+});
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (state.isTitle || state.isPaused) return;
+  cameraState.isDragging = true;
+  cameraState.lastMX = e.clientX;
+  cameraState.lastMY = e.clientY;
+  renderer.domElement.style.cursor = 'grabbing';
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!cameraState.isDragging) return;
+  const dx = e.clientX - cameraState.lastMX;
+  const dy = e.clientY - cameraState.lastMY;
+  cameraState.theta -= dx * cameraState.sensitivity;
+  cameraState.phi += dy * cameraState.sensitivity;
+  cameraState.phi = Math.max(0.2, Math.min(Math.PI - 0.2, cameraState.phi));
+  cameraState.lastMX = e.clientX;
+  cameraState.lastMY = e.clientY;
+});
+
+window.addEventListener('mouseup', () => {
+  cameraState.isDragging = false;
+  renderer.domElement.style.cursor = 'default';
+});
+
+renderer.domElement.addEventListener('wheel', (e) => {
+  if (state.isTitle || state.isPaused) return;
+  e.preventDefault();
+  cameraState.distance += e.deltaY * 0.01 * cameraState.zoomSpeed;
+  cameraState.distance = Math.max(cameraState.minDistance, Math.min(cameraState.maxDistance, cameraState.distance));
+}, { passive: false });
+
+// Prevent context menu on canvas
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ============================================================
+// NPC INTERACTION
+// ============================================================
+const raycaster = new THREE.Raycaster();
+const interactDistance = 3.5;
+
+function startDialog(npc) {
+  state.isInteracting = true;
+  state.dialogIndex = 0;
+  state.nearNPC = null;
+  document.getElementById('interact-hint').classList.remove('visible');
+  
+  const box = document.getElementById('dialog-box');
+  box.querySelector('.speaker').textContent = npc.name;
+  box.querySelector('.dialog-text').textContent = npc.dialogues[0];
+  box.classList.add('visible');
+}
+
+function advanceDialog() {
+  if (!state.isInteracting) return;
+  state.dialogIndex++;
+  const box = document.getElementById('dialog-box');
+  const name = box.querySelector('.speaker').textContent;
+  const npc = npcs.find(n => n.name === name);
+  
+  if (npc && state.dialogIndex < npc.dialogues.length) {
+    box.querySelector('.dialog-text').textContent = npc.dialogues[state.dialogIndex];
+  } else {
+    closeDialog();
+  }
+}
+
+function closeDialog() {
+  state.isInteracting = false;
+  state.dialogIndex = 0;
+  document.getElementById('dialog-box').classList.remove('visible');
+}
+
+// ============================================================
+// PAUSE / TITLE SCREEN
+// ============================================================
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('title-screen').classList.add('hidden');
+  state.isTitle = false;
+});
+
+document.getElementById('resume-btn').addEventListener('click', () => {
+  if (state.isPaused) togglePause();
+});
+
+document.getElementById('quit-btn').addEventListener('click', () => {
+  state.isPaused = false;
+  document.getElementById('pause-screen').classList.remove('visible');
+  document.getElementById('title-screen').classList.remove('hidden');
+  state.isTitle = true;
+  player.position.set(0, 0, 0);
+  playerVel.set(0, 0, 0);
+  cameraState.theta = 0.3;
+  cameraState.phi = 0.8;
+  cameraState.distance = 10;
+});
+
+function togglePause() {
+  state.isPaused = !state.isPaused;
+  document.getElementById('pause-screen').classList.toggle('visible', state.isPaused);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function updatePlayer(dt) {
+  if (state.isTitle || state.isPaused || state.isInteracting) return;
+  
+  // Only count game time when unpaused
+  const time = state.clock.getElapsedTime();
+  
+  // Movement direction relative to camera
+  const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraState.theta);
+  const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraState.theta);
+  
+  const moveDir = new THREE.Vector3(0, 0, 0);
+  if (keys.w) moveDir.add(forward);
+  if (keys.s) moveDir.sub(forward);
+  if (keys.a) moveDir.sub(right);
+  if (keys.d) moveDir.add(right);
+  
+  if (moveDir.length() > 0) {
+    moveDir.normalize();
+    // Rotate player to face movement direction
+    const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+    let currentAngle = player.rotation.y;
+    let diff = targetAngle - currentAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.rotation.y += diff * Math.min(1, dt * 10);
+    
+    // Walking animation
+    const walkPhase = time * 6;
+    leftLeg.position.z = Math.sin(walkPhase) * 0.15;
+    rightLeg.position.z = Math.sin(walkPhase + Math.PI) * 0.15;
+    leftArm.position.z = Math.sin(walkPhase + Math.PI) * 0.1;
+    rightArm.position.z = Math.sin(walkPhase) * 0.1;
+  } else {
+    // Idle - slight sway
+    leftLeg.position.z *= 0.9;
+    rightLeg.position.z *= 0.9;
+    leftArm.position.z *= 0.9;
+    rightArm.position.z *= 0.9;
+  }
+  
+  // Horizontal movement
+  const speed = playerSpeed * dt;
+  const newX = player.position.x + moveDir.x * speed;
+  const newZ = player.position.z + moveDir.z * speed;
+  
+  // Collision check (try X and Z separately for sliding)
+  if (!checkBuildingCollision(newX, player.position.z)) {
+    player.position.x = newX;
+  }
+  if (!checkBuildingCollision(player.position.x, newZ)) {
+    player.position.z = newZ;
+  }
+  
+  // Resolve any remaining overlap
+  resolveCollision(player.position, playerRadius);
+  
+  // Keep within city bounds
+  const bound = halfCells * CELL + 2;
+  player.position.x = Math.max(-bound, Math.min(bound, player.position.x));
+  player.position.z = Math.max(-bound, Math.min(bound, player.position.z));
+  
+  // Gravity & Jump
+  playerVel.y += gravity * dt;
+  if (keys.space && onGround) {
+    playerVel.y = jumpSpeed;
+    onGround = false;
+  }
+  
+  player.position.y += playerVel.y * dt;
+  
+  // Ground check
+  if (player.position.y <= 0) {
+    player.position.y = 0;
+    playerVel.y = 0;
+    onGround = true;
+  }
+}
+
+function updateNPCs(dt) {
+  for (const npc of npcs) {
+    if (npc.isIdle) {
+      npc.idleTimer -= dt;
+      if (npc.idleTimer <= 0) {
+        npc.isIdle = false;
+        pickNewTarget(npc);
+      }
+      continue;
+    }
+    
+    const target = npcWaypoints[npc.targetWp];
+    const pos = npc.mesh.position;
+    const toTarget = new THREE.Vector3().subVectors(target, pos);
+    const dist = toTarget.length();
+    
+    if (dist < 0.5) {
+      npc.currentWp = npc.targetWp;
+      npc.isIdle = true;
+      npc.idleTimer = 1.5 + Math.random() * 3;
+      continue;
+    }
+    
+    toTarget.normalize();
+    pos.x += toTarget.x * npc.speed * dt;
+    pos.z += toTarget.z * npc.speed * dt;
+    
+    // Face movement direction
+    npc.mesh.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+    
+    // Walking animation
+    npc.animPhase += dt * npc.speed * 3;
+    const swing = Math.sin(npc.animPhase) * 0.2;
+    const children = npc.mesh.children;
+    if (children.length >= 6) {
+      children[4].position.z = swing; // left leg
+      children[5].position.z = -swing; // right leg
+    }
+  }
+}
+
+function updateInteractionProximity() {
+  if (state.isInteracting) return;
+  
+  const playerPos = player.position.clone();
+  playerPos.y += 0.8;
+  
+  let nearest = null;
+  let nearestDist = interactDistance;
+  
+  for (const npc of npcs) {
+    const dist = playerPos.distanceTo(npc.mesh.position);
+    if (dist < nearestDist) {
+      nearest = npc;
+      nearestDist = dist;
+    }
+  }
+  
+  state.nearNPC = nearest;
+  if (nearest) {
+    document.getElementById('interact-hint').classList.add('visible');
+  } else {
+    document.getElementById('interact-hint').classList.remove('visible');
+  }
+}
+
+function gameLoop() {
+  const dt = Math.min(state.clock.getDelta(), 0.05);
+  
+  if (!state.isTitle) {
+    updatePlayer(dt);
+    updateNPCs(dt);
+    updateInteractionProximity();
+    
+    if (!state.isPaused) {
+      updateCamera(dt);
+    }
+  }
+  
+  renderer.render(scene, camera);
+  requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// START
+// ============================================================
+gameLoop();
+
+// Initial camera position
+camera.position.set(12, 12, 12);
+camera.lookAt(0, 1, 0);
+
+console.log('City Explorer loaded!');
+console.log(`Buildings: ${buildings.length}, NPCs: ${npcs.length}, Waypoints: ${npcWaypoints.length}`);
+</script>
+</body>
+</html>
